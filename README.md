@@ -61,17 +61,17 @@ The package pulls in its libraries and enables the background services for every
 with `systemctl --user restart anybridged anybridge-audio` (or log out and back in), then open **anybridge**
 from your app launcher.
 
-**AppImages.** Make the file executable and set it up once. This starts the background services and adds
-the `anybridge` command and an app-launcher entry:
+**AppImages.** Make the file executable and open it (or let Gear Lever manage it). The first time it
+opens, it sets up the background services and the `anybridge` command; it keeps them up to date after
+updates. To also add an app-launcher entry without Gear Lever:
 
 ```sh
 chmod +x anybridge-<version>-bundled-x86_64.AppImage
-./anybridge-<version>-bundled-x86_64.AppImage --install     # --uninstall removes it again
+./anybridge-<version>-bundled-x86_64.AppImage --install     # --uninstall removes it all again
 ```
 
-The services run from wherever the AppImage is, so if you move or rename it, run `--install` again. If
-Gear Lever manages the AppImage, it adds its own launcher entry: use `--install --no-launcher` to avoid
-having two. Both AppImages include their FUSE runtime, so `libfuse2` isn't needed.
+The background programs are copied to `~/.local/lib/anybridge`, so moving or renaming the AppImage
+doesn't affect them. Both AppImages include their FUSE runtime, so `libfuse2` isn't needed.
 
 *Bundled or lite?* The desktop app is built with GTK 4 and libadwaita. The **bundled** AppImage (about
 40 MB) carries its own copies, so it runs even where they aren't installed (e.g. a KDE-only system). The

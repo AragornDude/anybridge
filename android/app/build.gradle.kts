@@ -44,7 +44,7 @@ android {
         targetSdk = 37
         // Keep in step with Cargo.toml (scripts/set-version.sh). The code is derived from the name
         // so it always increases: 1.2.3 -> 1_002_003. Obtainium and Android need that.
-        versionName = "0.1.0"
+        versionName = "0.1.1"
         versionCode = versionName!!.split(".").map { it.toInt() }.let { (a, b, c) -> a * 1_000_000 + b * 1_000 + c }
         ndk { abiFilters += listOf("arm64-v8a") }
     }

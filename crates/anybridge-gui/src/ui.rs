@@ -188,12 +188,6 @@ fn build(app: &adw::Application) -> U {
     toolbar.add_top_bar(&header);
 
     let banner = adw::Banner::new("");
-    banner.connect_button_clicked(|_| {
-        // The units are installed by install.sh; ignore failures (the banner stays up).
-        let _ = std::process::Command::new("systemctl")
-            .args(["--user", "start", "anybridged.service", "anybridge-audio.service"])
-            .spawn();
-    });
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
     content.set_margin_top(12);
@@ -300,6 +294,19 @@ fn build(app: &adw::Application) -> U {
 }
 
 fn install_actions(ui: &U) {
+    let u = ui.clone();
+    ui.banner.connect_button_clicked(move |b| {
+        b.set_sensitive(false);
+        let (u, b) = (u.clone(), b.clone());
+        glib::spawn_future_local(async move {
+            let r = gio::spawn_blocking(start_daemon).await.unwrap_or_else(|_| Err("internal error".into()));
+            b.set_sensitive(true);
+            // On success the watch connection hides the banner by itself.
+            if let Err(e) = r {
+                toast(&u, &format!("Could not start anybridged: {e}"));
+            }
+        });
+    });
     for (btn, radio) in [(&ui.wifi, "wifi"), (&ui.bluetooth, "bluetooth")] {
         let u = ui.clone();
         btn.connect_clicked(move |b| {
@@ -347,6 +354,33 @@ fn install_actions(ui: &U) {
 }
 
 // ---------------------------------------------------------------------------- helpers
+
+/// Start the background services. From an AppImage, let it (re)create them first: it may have
+/// been moved or updated since they were set up, or never set up at all.
+fn start_daemon() -> Result<(), String> {
+    let mut cmd = match std::env::var_os("APPIMAGE") {
+        Some(appimage) => {
+            let mut c = std::process::Command::new(appimage);
+            c.arg("--start-services");
+            c
+        }
+        None => {
+            let mut c = std::process::Command::new("systemctl");
+            c.args(["--user", "start", "anybridged.service", "anybridge-audio.service"]);
+            c
+        }
+    };
+    let out = cmd.stdin(std::process::Stdio::null()).output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&out.stderr);
+    let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("unknown error").trim().to_string();
+    if last.contains("not found") || last.contains("does not exist") {
+        return Err("its service isn't installed. Run install.sh again (or reinstall the package).".into());
+    }
+    Err(last)
+}
 
 fn label(text: &str, classes: &[&str]) -> gtk::Label {
     let l = gtk::Label::new(Some(text));

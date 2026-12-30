@@ -1,19 +1,25 @@
 #!/bin/sh
 # anybridge AppImage entry point (lite and bundled variants).
 #
-#   anybridge.AppImage                 open the desktop app
-#   anybridge.AppImage --install       set up the background services, the `anybridge` command
-#                                      and an app-launcher entry (add --no-launcher to skip it)
-#   anybridge.AppImage --uninstall     undo --install (keeps your keys and pairings)
+#   anybridge.AppImage                 open the desktop app; also sets up and starts the background
+#                                      services the first time (and after the file moves or updates)
+#   anybridge.AppImage --install       the same setup plus an app-launcher entry, without opening
+#                                      the app (add --no-launcher to skip the launcher entry)
+#   anybridge.AppImage --uninstall     undo the setup (keeps your keys and pairings)
 #   anybridge.AppImage anybridge ...   run a bundled program directly (anybridge, anybridged,
 #                                      anybridge-audio, anybridge-gui)
 #
-# The `anybridge` command installed by --install is a symlink to this AppImage; the AppImage
-# runtime passes the name it was started as in $ARGV0.
+# Setup copies the background programs to ~/.local/lib/anybridge/<version> and runs the
+# services from there; `anybridge-gui` in ~/.local/bin links to this AppImage. A symlink to the
+# AppImage named after a bundled program runs that program (the runtime passes it in $ARGV0).
 set -eu
 HERE=${APPDIR:-$(dirname "$(readlink -f "$0")")}
-SELF=${APPIMAGE:-$HERE/AppRun}
 PROGRAMS="anybridge anybridged anybridge-audio anybridge-gui"
+UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+BIN="$HOME/.local/bin"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+# Marks unit files written by an AppImage, so we only ever replace our own.
+MARK="# Managed by the anybridge AppImage"
 
 is_program() {
     for p in $PROGRAMS; do [ "$1" = "$p" ] && return 0; done
@@ -37,6 +43,82 @@ run() {
     exec "$HERE/usr/bin/$prog" "$@"
 }
 
+version() {
+    "$HERE/usr/bin/anybridge" --version 2>/dev/null | awk '{print $2}'
+}
+
+# Where the background programs are copied to. Services never run through the AppImage's FUSE
+# mount: stopping one would tear the mount down under the running program (SIGBUS), and FUSE's
+# setuid helper would rule out the services' hardening.
+LIB="$HOME/.local/lib/anybridge"
+
+# Point the `anybridge-gui` symlink at this AppImage (it may have moved or been renamed).
+link_gui() {
+    if [ ! -e "$BIN/anybridge-gui" ] || [ -L "$BIN/anybridge-gui" ]; then
+        mkdir -p "$BIN"
+        ln -sfn "$APPIMAGE" "$BIN/anybridge-gui"
+    fi
+}
+
+# Copy this version's daemon, audio helper and CLI out of the AppImage, write the user
+# services and the `anybridge` command symlink, then (re)start the services.
+setup_services() {
+    ver=$(version)
+    [ -n "$ver" ] || { echo "cannot read the bundled version" >&2; return 1; }
+    dir="$LIB/$ver"
+    mkdir -p "$LIB" "$BIN" "$UNITS"
+    # Copy to a temporary folder first so a half-finished copy is never used.
+    rm -rf "$dir.tmp"
+    mkdir "$dir.tmp"
+    cp "$HERE/usr/bin/anybridged" "$HERE/usr/bin/anybridge-audio" "$HERE/usr/bin/anybridge" "$dir.tmp/"
+    rm -rf "$dir"
+    mv "$dir.tmp" "$dir"
+    # Never replace a real program (tarball install); our own symlinks are fine.
+    if [ ! -e "$BIN/anybridge" ] || [ -L "$BIN/anybridge" ]; then
+        ln -sfn "$dir/anybridge" "$BIN/anybridge"
+    fi
+    link_gui
+    # Earlier releases linked these to the AppImage; the services don't need them.
+    for p in anybridged anybridge-audio; do
+        if [ -L "$BIN/$p" ]; then rm -f "$BIN/$p"; fi
+    done
+    for u in anybridged anybridge-audio; do
+        {
+            echo "$MARK $ver"
+            sed "s|^ExecStart=.*|ExecStart=$dir/$u|" "$HERE/usr/share/anybridge/systemd/$u.service"
+        } > "$UNITS/$u.service"
+    done
+    systemctl --user daemon-reload
+    systemctl --user enable -q anybridged.service anybridge-audio.service
+    systemctl --user restart anybridged.service anybridge-audio.service
+    # Older versions' copies are no longer used by anything.
+    for old in "$LIB"/*; do
+        [ "$old" = "$dir" ] || rm -rf "$old"
+    done
+}
+
+# Called whenever the desktop app is opened from the AppImage: make sure the background
+# services exist and run this AppImage's version (it may have been updated). Leaves package
+# and tarball installs alone.
+ensure_services() {
+    [ -n "${APPIMAGE:-}" ] || return 0
+    unit="$UNITS/anybridged.service"
+    if [ -e "$unit" ]; then
+        grep -q "^$MARK" "$unit" || return 0                        # installed by install.sh
+    elif [ -e /usr/lib/systemd/user/anybridged.service ]; then
+        return 0                                                     # installed by a package
+    fi
+    ver=$(version)
+    if [ -e "$unit" ] && grep -qxF "$MARK $ver" "$unit" && [ -x "$LIB/$ver/anybridged" ]; then
+        link_gui
+        # Up to date: only start what isn't running (e.g. after a crash or a manual stop).
+        systemctl --user is-active -q anybridged.service anybridge-audio.service ||
+            systemctl --user start anybridged.service anybridge-audio.service
+        return 0
+    fi
+    setup_services
+}
+
 install_all() {
     launcher=1
     for a in "$@"; do [ "$a" = --no-launcher ] && launcher=0; done
@@ -44,46 +126,30 @@ install_all() {
         echo "--install must be run from the .AppImage file itself." >&2
         exit 1
     fi
-    bin="$HOME/.local/bin"
-    units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-    data="${XDG_DATA_HOME:-$HOME/.local/share}"
-    mkdir -p "$bin" "$units"
-    for p in anybridge anybridged anybridge-audio anybridge-gui; do
-        ln -sfn "$APPIMAGE" "$bin/$p"
-    done
-    for u in anybridged anybridge-audio; do
-        # The AppImage mounts itself with FUSE's setuid fusermount helper, which no_new_privs
-        # blocks. User services get no_new_privs from NoNewPrivileges= and implicitly from every
-        # seccomp-based option, so those are left out here (the packages keep them).
-        sed -e "s|^ExecStart=.*|ExecStart=\"$APPIMAGE\" $u|" \
-            -e '/^\(NoNewPrivileges\|LockPersonality\|RestrictRealtime\|RestrictSUIDSGID\|SystemCallArchitectures\)=/d' \
-            -e '/^# Hardening/d' \
-            "$HERE/usr/share/anybridge/systemd/$u.service" > "$units/$u.service"
-    done
+    setup_services
     if [ "$launcher" = 1 ]; then
-        mkdir -p "$data/applications" "$data/icons/hicolor/scalable/apps"
-        sed "s|^Exec=.*|Exec=\"$APPIMAGE\"|" "$HERE/dev.anybridge.Anybridge.desktop" > "$data/applications/dev.anybridge.Anybridge.desktop"
-        cp "$HERE/dev.anybridge.Anybridge.svg" "$data/icons/hicolor/scalable/apps/"
-        update-desktop-database -q "$data/applications" 2>/dev/null || true
+        mkdir -p "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
+        sed "s|^Exec=.*|Exec=\"$APPIMAGE\"|" "$HERE/dev.anybridge.Anybridge.desktop" > "$DATA/applications/dev.anybridge.Anybridge.desktop"
+        cp "$HERE/dev.anybridge.Anybridge.svg" "$DATA/icons/hicolor/scalable/apps/"
+        update-desktop-database -q "$DATA/applications" 2>/dev/null || true
     fi
-    systemctl --user daemon-reload
-    systemctl --user enable anybridged.service anybridge-audio.service
-    systemctl --user restart anybridged.service anybridge-audio.service
     echo "anybridge is installed and running from $APPIMAGE"
-    echo "If you move or rename this file, run it with --install again."
-    case ":$PATH:" in *":$bin:"*) ;; *) echo "Note: add $bin to your PATH to use the 'anybridge' command." ;; esac
+    echo "Opening the app keeps the background services up to date after an update."
+    case ":$PATH:" in *":$BIN:"*) ;; *) echo "Note: add $BIN to your PATH to use the 'anybridge' command." ;; esac
 }
 
 uninstall_all() {
-    units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-    data="${XDG_DATA_HOME:-$HOME/.local/share}"
     systemctl --user disable --now anybridged.service anybridge-audio.service 2>/dev/null || true
-    rm -f "$units/anybridged.service" "$units/anybridge-audio.service"
-    for p in anybridge anybridged anybridge-audio anybridge-gui; do
-        # Only remove our own symlinks, never a separately installed program.
-        [ -L "$HOME/.local/bin/$p" ] && rm -f "$HOME/.local/bin/$p"
+    for u in anybridged anybridge-audio; do
+        # Only remove units we wrote.
+        if grep -q "^$MARK" "$UNITS/$u.service" 2>/dev/null; then rm -f "$UNITS/$u.service"; fi
     done
-    rm -f "$data/applications/dev.anybridge.Anybridge.desktop" "$data/icons/hicolor/scalable/apps/dev.anybridge.Anybridge.svg"
+    for p in $PROGRAMS; do
+        # Only remove our own symlinks, never a separately installed program.
+        if [ -L "$BIN/$p" ]; then rm -f "$BIN/$p"; fi
+    done
+    rm -rf "$LIB"
+    rm -f "$DATA/applications/dev.anybridge.Anybridge.desktop" "$DATA/icons/hicolor/scalable/apps/dev.anybridge.Anybridge.svg"
     systemctl --user daemon-reload
     echo "Removed. Keys and pairings remain in ~/.local/share/anybridge (delete it to forget them)."
 }
@@ -95,12 +161,19 @@ fi
 case "${1:-}" in
     --install) shift; install_all "$@" ;;
     --uninstall) uninstall_all ;;
+    # Used by the desktop app's "Start" button.
+    --start-services)
+        [ -n "${APPIMAGE:-}" ] || { echo "not running from an AppImage" >&2; exit 1; }
+        ensure_services
+        ;;
     *)
         if [ $# -gt 0 ] && is_program "$1"; then
             prog=$1
             shift
             run "$prog" "$@"
         fi
+        # Problems here must never keep the app from opening; its banner reports a missing daemon.
+        ensure_services >/dev/null 2>&1 || true
         run anybridge-gui "$@"
         ;;
 esac

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/anybridge-core", "crates/anybridge-linux", "crates/anybridge-ffi", "crates/anybridge-audio", "crates/anybridge-gui", "crates/anybridge-files"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 

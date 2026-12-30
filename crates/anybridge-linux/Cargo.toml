@@ -5,9 +5,9 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-anybridge-audio = { version = "0.1.0", path = "../anybridge-audio" }
-anybridge-core = { version = "0.1.0", path = "../anybridge-core" }
-anybridge-files = { version = "0.1.0", path = "../anybridge-files" }
+anybridge-audio = { version = "0.1.1", path = "../anybridge-audio" }
+anybridge-core = { version = "0.1.1", path = "../anybridge-core" }
+anybridge-files = { version = "0.1.1", path = "../anybridge-files" }
 anyhow = "1.0.105"
 base64 = "0.23.1"
 bluer = { version = "0.17.4", features = ["bluetoothd", "l2cap"] }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1
+
+- **AppImage:** opening the app now sets up and starts the background services by itself, so
+  `--install` is optional (it only adds a launcher entry). This works when the AppImage is
+  launched from Gear Lever, a file manager or the terminal, and again after an update.
+- **AppImage:** the services run a copy of the daemon in `~/.local/lib/anybridge` instead of
+  running through the AppImage's FUSE mount. Before, stopping them (logout, update) crashed the
+  daemon and left stale mounts, and they had to run without their usual security hardening.
+- The **Start** button in the desktop app now works for AppImages and shows an error if it can't
+  start the daemon, instead of silently doing nothing.
+
 ## 0.1.0 — first public release
 
 Linux (daemon, CLI, GTK desktop app) and Android.

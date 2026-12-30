@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "anybridge-audio"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ciborium",
  "opus",
@@ -146,7 +146,7 @@ dependencies = [
 
 [[package]]
 name = "anybridge-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "chacha20poly1305 0.11.0",
@@ -171,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "anybridge-ffi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "android_logger",
  "anybridge-audio",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "anybridge-files"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybridge-core",
  "libc",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "anybridge-gui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybridge-linux",
  "async-channel",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "anybridge-linux"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anybridge-audio",
  "anybridge-core",
