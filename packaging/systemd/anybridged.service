@@ -1,0 +1,19 @@
+[Unit]
+Description=anybridge device bridge daemon
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.cargo/bin/anybridged
+Restart=on-failure
+RestartSec=3
+# Hardening (user services: only options that work unprivileged)
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=default.target

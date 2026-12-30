@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    # The desktop app needs libadwaita 1.6+, newer than Ubuntu LTS ships.
+    container: archlinux:latest
+    steps:
+      - name: System packages
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git rust clang cmake pkgconf \
+            pipewire dbus systemd-libs gtk4 libadwaita
+      - uses: actions/checkout@v4
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked

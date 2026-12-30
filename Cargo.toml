@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["crates/anybridge-core", "crates/anybridge-linux", "crates/anybridge-ffi", "crates/anybridge-audio", "crates/anybridge-gui", "crates/anybridge-files"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[profile.release]
+# Keep unwinding so a panicking plugin task can be isolated instead of aborting the daemon.
+panic = "unwind"
+lto = "thin"
+strip = "debuginfo"

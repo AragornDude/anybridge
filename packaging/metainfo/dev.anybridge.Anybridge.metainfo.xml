@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.anybridge.Anybridge</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <name>anybridge</name>
+  <summary>Connect your phone and computers: files, audio, pings</summary>
+  <description>
+    <p>
+      anybridge is an encrypted bridge between your own devices, an alternative to KDE Connect.
+      Paired devices connect over the local network, Tailscale or Bluetooth and switch between
+      them without dropping the connection.
+    </p>
+    <ul>
+      <li>Fast, resumable, verified file transfer in both directions</li>
+      <li>Use your phone as a low-latency speaker for your computer</li>
+      <li>Pings with a message, shown as a notification</li>
+      <li>Pairing by QR code or by comparing a 6-digit code</li>
+      <li>Wi-Fi and Bluetooth status at a glance</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.anybridge.Anybridge.desktop</launchable>
+  <url type="homepage">https://github.com/AragornDude/anybridge</url>
+  <url type="bugtracker">https://github.com/AragornDude/anybridge/issues</url>
+  <developer id="io.github.aragorndude">
+    <name>The anybridge contributors</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>anybridge</binary>
+    <binary>anybridge-gui</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-30"/>
+  </releases>
+</component>

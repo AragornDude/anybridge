@@ -1,0 +1,19 @@
+[Unit]
+Description=anybridge audio outputs (PipeWire)
+After=pipewire.service anybridged.service
+Wants=anybridged.service
+PartOf=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=%h/.cargo/bin/anybridge-audio
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=default.target

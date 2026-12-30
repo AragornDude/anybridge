@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Same design as the Android launcher icon: two linked rings on navy. -->
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="#1e3a5f"/>
+  <g fill="#ffffff" fill-rule="evenodd">
+    <path d="M48.4 48.4a15.6 15.6 0 1 0 0 31.2a15.6 15.6 0 1 0 0-31.2zM48.4 57.8a6.2 6.2 0 1 1 0 12.4a6.2 6.2 0 1 1 0-12.4z"/>
+    <path d="M79.6 48.4a15.6 15.6 0 1 0 0 31.2a15.6 15.6 0 1 0 0-31.2zM79.6 57.8a6.2 6.2 0 1 1 0 12.4a6.2 6.2 0 1 1 0-12.4z"/>
+  </g>
+</svg>

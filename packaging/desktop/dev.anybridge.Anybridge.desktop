@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=anybridge
+GenericName=Device Bridge
+Comment=Connect your phone and computers: files, audio, pings
+Exec=@BIN@/anybridge-gui
+Icon=dev.anybridge.Anybridge
+Terminal=false
+Categories=Network;GTK;
+Keywords=phone;android;kde connect;files;share;transfer;
+StartupNotify=true
+StartupWMClass=dev.anybridge.Anybridge
