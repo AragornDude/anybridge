@@ -223,8 +223,21 @@ async fn disabled_feature_refuses_transfer() {
     let tmp = tempfile::tempdir().unwrap();
     let (mut a, mut b) = paired_pair(tmp.path()).await;
     let a_id = id_of(&a.engine).to_hex();
+    let b_id = id_of(&b.engine).to_hex();
     b.engine.set_plugin_enabled(&a_id, anybridge_files::PLUGIN_ID, false).unwrap();
-    wait_event(&mut a.events, |e| matches!(e, Event::PeerUpdated { .. })).await;
+    // Wait until alice sees the feature gone. Usually a PeerUpdated, but if the session is
+    // swapped by tie-breaking right after pairing, alice learns it from the new session's
+    // hello instead (a PeerConnected), so watch the result rather than one event kind.
+    let off = |a: &Node| {
+        a.engine.peers().iter().any(|p| p.peer_id == b_id && p.connected && !p.features.iter().any(|f| f == anybridge_files::PLUGIN_ID))
+    };
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !off(&a) {
+            let _ = tokio::time::timeout(Duration::from_millis(200), a.events.recv()).await;
+        }
+    })
+    .await
+    .expect("alice never saw the feature switched off");
     let (src, _) = random_file(&tmp.path().join("src"), "no.bin", 1000);
     a.files.send_file(id_of(&b.engine), "no.bin", std::fs::File::open(&src).unwrap()).unwrap();
     let t = wait_transfer(&mut a.transfers, 30, |t| t.state.is_finished()).await;
